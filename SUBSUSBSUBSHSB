@@ -1,0 +1,185 @@
+-- LocalScript | StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local AimLockEnabled = false
+local ESPEnabled = false
+local InfiniteJumpEnabled = false
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.Name = "TZMENU_UI"
+ScreenGui.ResetOnSpawn = false
+
+-- Botão redondo com ícone 🌙 / ✖️
+local OpenCloseBtn = Instance.new("TextButton", ScreenGui)
+OpenCloseBtn.Size = UDim2.new(0, 40, 0, 40)
+OpenCloseBtn.Position = UDim2.new(0, 10, 0, 10)
+OpenCloseBtn.Text = "🌙"
+OpenCloseBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+OpenCloseBtn.TextColor3 = Color3.new(1, 1, 1)
+OpenCloseBtn.Font = Enum.Font.SourceSansBold
+OpenCloseBtn.TextSize = 22
+OpenCloseBtn.BorderSizePixel = 0
+
+-- Arredondar botão
+local corner = Instance.new("UICorner", OpenCloseBtn)
+corner.CornerRadius = UDim.new(1, 0)
+
+-- Painel principal
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 220, 0, 190)
+Frame.Position = UDim2.new(0, 10, 0, -200) -- Começa fora da tela
+Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Frame.BorderSizePixel = 0
+Frame.ClipsDescendants = true
+
+local frameCorner = Instance.new("UICorner", Frame)
+frameCorner.CornerRadius = UDim.new(0, 8)
+
+-- Título
+local Title = Instance.new("TextLabel", Frame)
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.Text = "TZMENU"
+Title.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 22
+Title.BorderSizePixel = 0
+
+-- Botão AimLock
+local AimBtn = Instance.new("TextButton", Frame)
+AimBtn.Size = UDim2.new(1, -20, 0, 40)
+AimBtn.Position = UDim2.new(0, 10, 0, 40)
+AimBtn.Text = "AimLock: OFF"
+AimBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+AimBtn.TextColor3 = Color3.new(1, 1, 1)
+AimBtn.BorderSizePixel = 0
+
+-- Botão ESP
+local ESPBtn = Instance.new("TextButton", Frame)
+ESPBtn.Size = UDim2.new(1, -20, 0, 40)
+ESPBtn.Position = UDim2.new(0, 10, 0, 90)
+ESPBtn.Text = "ESP: OFF"
+ESPBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+ESPBtn.TextColor3 = Color3.new(1, 1, 1)
+ESPBtn.BorderSizePixel = 0
+
+-- Botão Infinite Jump
+local JumpBtn = Instance.new("TextButton", Frame)
+JumpBtn.Size = UDim2.new(1, -20, 0, 40)
+JumpBtn.Position = UDim2.new(0, 10, 0, 140)
+JumpBtn.Text = "Infinite Jump: OFF"
+JumpBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+JumpBtn.TextColor3 = Color3.new(1, 1, 1)
+JumpBtn.BorderSizePixel = 0
+
+-- Tween abrir/fechar
+local openTween = TweenService:Create(Frame, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	Position = UDim2.new(0, 10, 0, 50)
+})
+local closeTween = TweenService:Create(Frame, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+	Position = UDim2.new(0, 10, 0, -200)
+})
+
+local isOpen = false
+OpenCloseBtn.MouseButton1Click:Connect(function()
+	if isOpen then
+		closeTween:Play()
+		OpenCloseBtn.Text = "🌙"
+	else
+		openTween:Play()
+		OpenCloseBtn.Text = "✖️"
+	end
+	isOpen = not isOpen
+end)
+
+-- ESP
+local function toggleESP()
+	ESPEnabled = not ESPEnabled
+	ESPBtn.Text = "ESP: " .. (ESPEnabled and "ON" or "OFF")
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local existing = plr.Character:FindFirstChild("ESP_HIGHLIGHT")
+			if existing then existing:Destroy() end
+			if ESPEnabled then
+				local highlight = Instance.new("Highlight")
+				highlight.Name = "ESP_HIGHLIGHT"
+				highlight.FillColor = Color3.fromRGB(255, 0, 0)
+				highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+				highlight.FillTransparency = 0.5
+				highlight.OutlineTransparency = 0
+				highlight.Adornee = plr.Character
+				highlight.Parent = plr.Character
+			end
+		end
+	end
+end
+
+ESPBtn.MouseButton1Click:Connect(toggleESP)
+
+-- AimLock
+local function getClosestEnemy()
+	local closest, shortest = nil, math.huge
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("Humanoid") and plr.Character.Humanoid.Health > 0 then
+			local root = plr.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local distance = (root.Position - Camera.CFrame.Position).Magnitude
+				if distance < shortest then
+					shortest = distance
+					closest = root
+				end
+			end
+		end
+	end
+	return closest
+end
+
+RunService.RenderStepped:Connect(function()
+	if AimLockEnabled then
+		local target = getClosestEnemy()
+		if target then
+			Camera.CFrame = CFrame.new(Camera.CFrame.Position, target.Position)
+		end
+	end
+end)
+
+AimBtn.MouseButton1Click:Connect(function()
+	AimLockEnabled = not AimLockEnabled
+	AimBtn.Text = "AimLock: " .. (AimLockEnabled and "ON" or "OFF")
+end)
+
+-- Infinite Jump
+UserInputService.JumpRequest:Connect(function()
+	if InfiniteJumpEnabled then
+		local character = LocalPlayer.Character
+		if character and character:FindFirstChildOfClass("Humanoid") then
+			character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end
+end)
+
+JumpBtn.MouseButton1Click:Connect(function()
+	InfiniteJumpEnabled = not InfiniteJumpEnabled
+	JumpBtn.Text = "Infinite Jump: " .. (InfiniteJumpEnabled and "ON" or "OFF")
+end)
+
+-- ESP para novos jogadores
+Players.PlayerAdded:Connect(function(plr)
+	plr.CharacterAdded:Connect(function()
+		wait(1)
+		if ESPEnabled then
+			toggleESP()
+			toggleESP()
+		end
+	end)
+end)
